@@ -1,5 +1,5 @@
 <div align="center">
-<img width="825" height="690" alt="Nyukers Galaxy" src="https://github.com/nyukers/visualizer/blob/main/demo.jpg" />
+<img width="1468" height="713" alt="Nyukers Galaxy" src="https://github.com/nyukers/visualizer/blob/main/demo.jpg" />
 </div>
 
 # Visualizer Fountain
