@@ -1,0 +1,1803 @@
+﻿<!DOCTYPE html>
+<html lang="uk">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Симулятор музичного фонтану v2.5</title>
+  <style>
+    :root {
+      --bg: #0b0d14;
+      --panel: #131722;
+      --panel-2: #1b2130;
+      --border: #283145;
+      --text: #e8edf7;
+      --muted: #8c98b3;
+      --accent: #38bdf8;
+      --accent-2: #e879f9;
+      --danger: #f43f5e;
+      --ok: #10b981;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      height: 100vh;
+      display: grid;
+      grid-template-columns: 1fr 350px;
+      overflow: hidden;
+    }
+
+    .stage {
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      gap: 12px;
+      overflow: hidden;
+      background: radial-gradient(circle at 50% 35%, #161d2f 0%, #090b10 75%);
+    }
+
+    .canvas-wrap {
+      position: relative;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      max-width: 100%;
+      max-height: calc(100vh - 96px);
+      border-radius: 12px;
+      overflow: hidden;
+      border: 1px solid var(--border);
+      box-shadow: 0 20px 60px rgba(0, 0, 0, 0.65);
+    }
+
+    canvas {
+      display: block;
+      max-width: 100%;
+      max-height: calc(100vh - 96px);
+      width: auto;
+      height: auto;
+      cursor: crosshair;
+      background: #07090f;
+    }
+
+    .hint-bar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      font-size: 12px;
+      color: var(--muted);
+    }
+
+    .rec-badge {
+      position: absolute;
+      top: 12px;
+      left: 12px;
+      display: none;
+      align-items: center;
+      gap: 8px;
+      padding: 6px 12px;
+      border-radius: 999px;
+      background: rgba(244, 63, 94, 0.92);
+      color: #fff;
+      font-size: 12px;
+      font-weight: 600;
+      pointer-events: none;
+    }
+    .rec-badge.active { display: flex; }
+    .rec-dot { width: 8px; height: 8px; border-radius: 50%; background: #fff; animation: blink 1s infinite; }
+    @keyframes blink { 50% { opacity: 0.2; } }
+
+    .transport {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      width: 100%;
+      max-width: 960px;
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 8px 12px;
+    }
+    .transport input[type="range"] { flex: 1; accent-color: var(--accent); }
+    .time-label { font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; min-width: 86px; text-align: right; }
+
+    .sidebar {
+      background: var(--panel);
+      border-left: 1px solid var(--border);
+      overflow-y: auto;
+      padding: 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .brand-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .brand-actions {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-shrink: 0;
+    }
+
+    h1 {
+      font-size: 15px;
+      font-weight: 700;
+      background: linear-gradient(90deg, var(--accent), var(--accent-2));
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      white-space: nowrap;
+    }
+
+    .icon-btn {
+      flex: 0 0 auto;
+      width: 32px;
+      height: 30px;
+      padding: 0;
+      font-size: 14px;
+      font-weight: 800;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .demo-show-btn {
+      flex: 0 0 auto;
+      height: 30px;
+      padding: 0 11px;
+      font-size: 12px;
+      font-weight: 700;
+      background: linear-gradient(135deg, #0ea5e9, #c026d3);
+      border-color: transparent;
+      color: #fff;
+    }
+    .demo-show-btn:hover { filter: brightness(1.12); border-color: transparent; }
+
+    .section {
+      background: var(--panel-2);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 11px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .section-title {
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: 0.7px;
+      color: var(--muted);
+      font-weight: 700;
+    }
+
+    .row { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+
+    button, .file-btn {
+      appearance: none;
+      border: 1px solid var(--border);
+      background: #222a3d;
+      color: var(--text);
+      border-radius: 8px;
+      padding: 7px 9px;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background 0.15s, border-color 0.15s, filter 0.15s;
+      text-align: center;
+      flex: 1;
+      white-space: nowrap;
+    }
+    button:hover, .file-btn:hover { background: #2c3750; border-color: #3f4f73; }
+    button.primary { background: linear-gradient(135deg, #0284c7, #a21caf); border-color: transparent; }
+    button.danger { background: rgba(244, 63, 94, 0.16); border-color: rgba(244, 63, 94, 0.45); color: #fda4af; }
+    button.ok { background: rgba(16, 185, 129, 0.18); border-color: rgba(16, 185, 129, 0.5); color: #6ee7b7; }
+    button.active { border-color: var(--accent); background: rgba(56, 189, 248, 0.2); }
+    .file-btn input { display: none; }
+
+    .control { display: flex; flex-direction: column; gap: 3px; }
+    .control label { display: flex; justify-content: space-between; font-size: 12px; color: #c8d2e6; }
+    .control label span { color: var(--muted); font-variant-numeric: tabular-nums; }
+    .control input[type="range"] { width: 100%; accent-color: var(--accent); }
+    .control select, .control input[type="color"] {
+      width: 100%;
+      background: #131826;
+      border: 1px solid var(--border);
+      color: var(--text);
+      border-radius: 7px;
+      padding: 6px 8px;
+      font-size: 12px;
+    }
+    .control input[type="color"] { height: 32px; padding: 2px; cursor: pointer; }
+
+    .toggle { display: flex; align-items: center; justify-content: space-between; font-size: 12px; color: #c8d2e6; cursor: pointer; }
+    .toggle input { accent-color: var(--accent); width: 16px; height: 16px; cursor: pointer; }
+
+    .empty-note { font-size: 12px; color: var(--muted); line-height: 1.45; }
+    .spectrum-bar { width: 100%; height: 48px; border-radius: 7px; background: #0c1019; border: 1px solid var(--border); display: block; }
+    .spec-legend { display: flex; justify-content: space-between; font-size: 10px; color: var(--muted); margin-top: -4px; }
+    .status { font-size: 11px; color: var(--muted); min-height: 14px; line-height: 1.35; }
+
+    /* Help Modal */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 100;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 18px;
+      background: rgba(5, 7, 13, 0.78);
+      backdrop-filter: blur(6px);
+    }
+    .modal-backdrop.open { display: flex; }
+
+    .modal {
+      width: 100%;
+      max-width: 620px;
+      max-height: 86vh;
+      overflow-y: auto;
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 20px 22px;
+      box-shadow: 0 24px 80px rgba(0, 0, 0, 0.7);
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+    .modal-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding-bottom: 10px;
+      border-bottom: 1px solid var(--border);
+    }
+    .modal-header h2 {
+      font-size: 17px;
+      background: linear-gradient(90deg, var(--accent), var(--accent-2));
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+    }
+    .modal-body {
+      font-size: 13px;
+      line-height: 1.55;
+      color: #d3dcef;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+    .modal-body h3 {
+      font-size: 13px;
+      color: var(--accent);
+      margin-bottom: 4px;
+    }
+    .modal-body ul {
+      padding-left: 18px;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+    .modal-note {
+      background: var(--panel-2);
+      border: 1px solid var(--border);
+      border-left: 3px solid var(--accent-2);
+      border-radius: 8px;
+      padding: 9px 11px;
+      font-size: 12px;
+      color: #cbd5e1;
+    }
+
+    @media (max-width: 900px) {
+      body { grid-template-columns: 1fr; grid-template-rows: 50vh 1fr; }
+      .canvas-wrap, canvas { max-height: calc(50vh - 68px); }
+      .sidebar { border-left: none; border-top: 1px solid var(--border); }
+    }
+  </style>
+</head>
+<body>
+  <main class="stage">
+    <div class="canvas-wrap">
+      <canvas id="canvas" width="1280" height="853"></canvas>
+      <div class="rec-badge" id="recBadge"><span class="rec-dot"></span><span id="recTime">REC 00:00</span></div>
+    </div>
+
+    <div class="transport">
+      <button id="playBtn" class="primary" style="flex:0 0 92px;">▶ Грати</button>
+      <button id="demoBtn" style="flex:0 0 118px;">🎛 Тест-біт</button>
+      <input type="range" id="seekBar" min="0" max="100" value="0" step="0.1" />
+      <span class="time-label" id="timeLabel">00:00 / 00:00</span>
+    </div>
+
+    <div class="hint-bar">
+      <span>🖱 <b>Клік</b> — додати форсунку</span>
+      <span>• <b>Перетягни</b> — посунути</span>
+      <span>• <b>Правий клік</b> — видалити</span>
+    </div>
+  </main>
+
+  <aside class="sidebar">
+    <div class="brand-bar">
+      <h1>💧 Фонтан-візуалізатор</h1>
+      <div class="brand-actions">
+        <button id="demoShowBtn" class="demo-show-btn" title="Завантажити демо-фото та запустити тест-біт">✨ Demo</button>
+        <button id="helpBtn" class="icon-btn" title="Інструкція">?</button>
+      </div>
+    </div>
+
+    <section class="section">
+      <div class="section-title">1. Фото і музика</div>
+      <div class="row">
+        <label class="file-btn">🖼 Завантажити фото<input type="file" id="photoInput" accept="image/*" /></label>
+        <label class="file-btn">🎵 Завантажити MP3<input type="file" id="audioInput" accept="audio/*" /></label>
+      </div>
+      <canvas id="miniSpec" class="spectrum-bar" width="300" height="48"></canvas>
+      <div class="spec-legend">
+        <span style="color:#f43f7d">25–180</span>
+        <span style="color:#c084fc">550</span>
+        <span style="color:#38bdf8">2.1k</span>
+        <span style="color:#34d399">5.5k</span>
+        <span style="color:#fbbf24">14 kHz</span>
+      </div>
+      <div class="control">
+        <label>Приглушити старі струмені <span id="eraseOldVal">0%</span></label>
+        <input type="range" id="eraseOldSlider" min="0" max="1" step="0.02" value="0" />
+      </div>
+      <div class="status" id="statusText">Натисни «✨ Demo» для показу або завантаж своє фото та MP3.</div>
+    </section>
+
+    <section class="section">
+      <div class="section-title">2. Режим і запис</div>
+      <label class="toggle"><span>Показувати маркери форсунок</span><input type="checkbox" id="showMarkers" /></label>
+      <label class="toggle"><span>Віддзеркалення у воді</span><input type="checkbox" id="enableReflect" checked /></label>
+      <div class="row">
+        <button id="recordBtn" class="ok">⏺ Записати відео</button>
+      </div>
+    </section>
+
+    <section class="section">
+      <div class="section-title">3. Вибрана форсунка</div>
+      <div id="nozzleEmpty" class="empty-note">Клікни на фото, щоб вибрати або додати нову форсунку (увімкни маркери, якщо треба бачити точки).</div>
+      <div id="nozzleEditor" style="display:none; flex-direction:column; gap:7px;">
+        <div class="row" style="justify-content:space-between;">
+          <span style="font-size:12px; font-weight:700;" id="nozzleLabel">Форсунка #1</span>
+          <div style="display:flex; gap:6px;">
+            <button id="mirrorBtn">+ Дзеркало</button>
+            <button id="deleteBtn" class="danger">Видалити</button>
+          </div>
+        </div>
+
+        <div class="control">
+          <label>Тип струменя</label>
+          <select id="nType">
+            <option value="needle">Голка (тонкий вертикальний)</option>
+            <option value="fan">Віяло (широкий V-пучок)</option>
+            <option value="arc">Водяна дуга (з розпиленням)</option>
+          </select>
+        </div>
+
+        <div class="control">
+          <label>Частотний діапазон</label>
+          <select id="nBand">
+            <option value="bass">Бас / Бочка (22–180 Гц)</option>
+            <option value="lowmid">Нижня середина (180–550 Гц)</option>
+            <option value="mid">Середні / Вокал (550–2100 Гц)</option>
+            <option value="highmid">Верхня середина (2.1–5.5 кГц)</option>
+            <option value="high">Високі / Іскри (5.5–12.5 кГц)</option>
+          </select>
+        </div>
+
+        <div class="control">
+          <label>Висота струменя <span id="nHeightVal"></span></label>
+          <input type="range" id="nHeight" min="0.08" max="0.90" step="0.01" />
+        </div>
+        <div class="control">
+          <label>Товщина / щільність <span id="nWidthVal"></span></label>
+          <input type="range" id="nWidth" min="3" max="42" step="1" />
+        </div>
+        <div class="control" id="angleWrap">
+          <label>Кут нахилу <span id="nAngleVal"></span></label>
+          <input type="range" id="nAngle" min="-45" max="45" step="1" />
+        </div>
+        <div class="control" id="spreadWrap">
+          <label>Ширина віяла / розбризкування <span id="nSpreadVal"></span></label>
+          <input type="range" id="nSpread" min="0.05" max="1" step="0.02" />
+        </div>
+        <div class="control" id="arcSpanWrap" style="display:none;">
+          <label>Напрям і дальність (+ вправо / - вліво) <span id="nArcSpanVal"></span></label>
+          <input type="range" id="nArcSpan" min="-0.85" max="0.85" step="0.01" />
+        </div>
+        <div class="control" id="arcCutWrap" style="display:none;">
+          <label>Довжина дуги (розчинення в небі) <span id="nArcCutVal"></span></label>
+          <input type="range" id="nArcCut" min="0.38" max="0.92" step="0.01" />
+        </div>
+
+        <div class="control">
+          <label>Колір підсвітки</label>
+          <select id="nColorMode">
+            <option value="band" selected>Авто за частотою</option>
+            <option value="rainbow">Перелив веселкою</option>
+            <option value="fixed">Свій колір</option>
+          </select>
+        </div>
+        <div class="control" id="fixedColorWrap" style="display:none;">
+          <label>Вибір кольору</label>
+          <input type="color" id="nColor" value="#f43f9e" />
+        </div>
+        <div class="row">
+          <button id="applyAllColorBtn">🎨 Застосувати колір до всіх</button>
+        </div>
+      </div>
+    </section>
+
+    <section class="section">
+      <div class="section-title">4. Пресети та конфіг</div>
+      <div class="row">
+        <button id="presetPhoto">Як на фото</button>
+        <button id="presetCrown">Корона (7)</button>
+        <button id="clearBtn" class="danger">Очистити</button>
+      </div>
+      <div class="row">
+        <button id="saveCfgBtn">💾 Зберегти JSON</button>
+        <label class="file-btn">📂 Відкрити JSON<input type="file" id="loadCfgInput" accept=".json" /></label>
+      </div>
+    </section>
+
+    <section class="section">
+      <div class="section-title">5. Динаміка, фізика та світло</div>
+      <label class="toggle"><span>Авто-баланс гучності (AGC)</span><input type="checkbox" id="autoGain" checked /></label>
+      <div class="control">
+        <label>Контраст / Удар (Punch) <span id="punchVal">1.85</span></label>
+        <input type="range" id="punchSlider" min="0.8" max="3.2" step="0.05" value="1.85" />
+      </div>
+      <div class="control">
+        <label>Чутливість до звуку <span id="gainVal">1.00x</span></label>
+        <input type="range" id="gainSlider" min="0.4" max="2.5" step="0.05" value="1.00" />
+      </div>
+      <div class="control">
+        <label>Плавність руху <span id="smoothVal">0.70</span></label>
+        <input type="range" id="smoothSlider" min="0.2" max="0.93" step="0.01" value="0.70" />
+      </div>
+      <div class="control">
+        <label>Яскравість фону <span id="bgDimVal">90%</span></label>
+        <input type="range" id="bgDimSlider" min="0.2" max="1.2" step="0.02" value="0.90" />
+      </div>
+      <div class="control">
+        <label>Яскравість підсвітки <span id="glowVal">1.05</span></label>
+        <input type="range" id="glowSlider" min="0.3" max="1.8" step="0.05" value="1.05" />
+      </div>
+      <div class="control">
+        <label>Лінія платформи / води (Y) <span id="waterYVal">87%</span></label>
+        <input type="range" id="waterYSlider" min="0.45" max="0.96" step="0.005" value="0.87" />
+      </div>
+      <div class="control">
+        <label>Рябь на воді <span id="rippleVal">3.2 px</span></label>
+        <input type="range" id="rippleSlider" min="0" max="10" step="0.2" value="3.2" />
+      </div>
+      <div class="control">
+        <label>Швидкість переливу кольору <span id="hueSpeedVal">0</span></label>
+        <input type="range" id="hueSpeedSlider" min="0" max="90" step="1" value="0" />
+      </div>
+    </section>
+  </aside>
+
+  <!-- Help Modal -->
+  <div class="modal-backdrop" id="helpModal" role="dialog" aria-modal="true" aria-labelledby="helpTitle">
+    <div class="modal">
+      <div class="modal-header">
+        <h2 id="helpTitle">💧 Як користуватися симулятором</h2>
+        <button id="helpCloseBtn" class="icon-btn" title="Закрити">×</button>
+      </div>
+      <div class="modal-body">
+        <p>Перетворює звичайне нічне фото фонтану на живий аудіо-візуалізатор прямо у браузері. <b>Усе працює локально</b> — ваші фото та музика нікуди не завантажуються.</p>
+
+        <div>
+          <h3>Швидкий старт</h3>
+          <ul>
+            <li>Натисніть <b>«✨ Demo»</b>, щоб одразу завантажити приклад фото та ввімкнути тест-біт.</li>
+            <li>Або завантажте власне <b>фото фонтану</b> (краще фронтальне нічне) та <b>MP3 / WAV / OGG</b>.</li>
+            <li>Якщо на фото вже є «заморожені» струмені, підкрутіть <b>«Приглушити старі струмені»</b> (орієнтовно 85–100%).</li>
+            <li>Виставте <b>«Лінію платформи / води (Y)»</b> по краю басейну — нижче з'являться віддзеркалення та жива <b>рябь на воді</b>.</li>
+          </ul>
+        </div>
+
+        <div>
+          <h3>Керування форсунками</h3>
+          <ul>
+            <li>Увімкніть <b>«Показувати маркери форсунок»</b>, щоб бачити точки.</li>
+            <li><b>Клік по фото</b> — додати або вибрати форсунку; <b>перетягування</b> — посунути; <b>правий клік</b> — видалити.</li>
+            <li><b>«+ Дзеркало»</b> швидко копіює форсунку симетрично з іншого боку.</li>
+            <li>Типи: <i>Голка</i> (тонкий струмінь), <i>Віяло</i> (V-пучок) або <i>Водяна дуга</i> (з фізичним розпиленням у повітрі).</li>
+            <li>Кольори: <i>Авто за частотою</i>, <i>Перелив веселкою</i> або <i>Свій колір</i> (+ кнопка <b>«Застосувати колір до всіх»</b>).</li>
+          </ul>
+        </div>
+
+        <div class="modal-note">
+          <b>Порада:</b> для щільних сучасних треків залишайте увімкненим <b>«Авто-баланс гучності (AGC)»</b> і підкрутіть <b>«Контраст / Удар (Punch)»</b> у межах <b>1.8–2.6</b> — тоді струмені не залипатимуть на максимумі під час приспіву.
+        </div>
+
+        <div>
+          <h3>Збереження та експорт відео</h3>
+          <ul>
+            <li><b>«Зберегти JSON» / «Відкрити JSON»</b> — зберігає вашу розстановку форсунок.</li>
+            <li><b>«⏺ Записати відео»</b> — записує анімацію разом зі звуком (маркери ховаються автоматично).</li>
+            <li>Рекомендовані браузери: <b>Chrome</b> або <b>Edge</b>. Запис іде в реальному часі — <b>не перемикайте й не згортайте вкладку</b>, доки файл не збережеться.</li>
+            <li>Якщо відео збереглося у <code>.webm</code>, а потрібен <code>.mp4</code> — переконвертуйте через CapCut, HandBrake або <code>ffmpeg</code>.</li>
+          </ul>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // Поклади своє зображення поруч із HTML-файлом і назви його demo-fountain.jpg
+    // (або вкажи сюди пряме посилання https://... чи data:image/jpeg;base64,...)
+    const DEMO_PHOTO_URL = 'demo-fountain.jpg';
+
+    const canvas = document.getElementById('canvas');
+    const ctx = canvas.getContext('2d');
+    const miniSpec = document.getElementById('miniSpec');
+    const mctx = miniSpec.getContext('2d');
+    const el = (id) => document.getElementById(id);
+
+    const cleanCanvas = document.createElement('canvas');
+    const cleanCtx = cleanCanvas.getContext('2d', { willReadFrequently: true });
+
+    const rippleCanvas = document.createElement('canvas');
+    const rippleCtx = rippleCanvas.getContext('2d');
+
+    let bgImage = null;
+    let hasCleanReady = false;
+    let nozzles = [];
+    let selectedIndex = -1;
+    let draggingIndex = -1;
+    let particles = [];
+    let hueOffset = 0;
+    let lastTime = performance.now();
+
+    // Audio
+    let audioCtx = null;
+    let analyser = null;
+    let freqData = null;
+    let mediaStreamDest = null;
+    const audioEl = new Audio();
+    audioEl.crossOrigin = 'anonymous';
+    let mediaSourceNode = null;
+    let hasAudioFile = false;
+    let demoRunning = false;
+    let demoTimer = null;
+    let demoStep = 0;
+
+    // Recording
+    let recorder = null;
+    let recChunks = [];
+    let recStartTime = 0;
+    let recTimer = null;
+
+    const settings = {
+      autoGain: true,
+      punch: 1.85,
+      gain: 1.00,
+      smooth: 0.70,
+      bgDim: 0.90,
+      glow: 1.05,
+      waterY: 0.87,
+      ripple: 3.2,
+      hueSpeed: 0,
+      eraseOld: 0,
+      showMarkers: false,
+      enableReflect: true
+    };
+
+    const BAND_HZ = {
+      bass:    [22,   180],
+      lowmid:  [180,  550],
+      mid:     [550,  2100],
+      highmid: [2100, 5500],
+      high:    [5500, 12500]
+    };
+
+    const BAND_HUES = {
+      bass:    342,
+      lowmid:  295,
+      mid:     205,
+      highmid: 158,
+      high:    46
+    };
+
+    const BAND_MIN_FLOOR = { bass: 0.16, lowmid: 0.14, mid: 0.11, highmid: 0.08, high: 0.055 };
+    const bandEnv = { bass: 0.35, lowmid: 0.30, mid: 0.25, highmid: 0.20, high: 0.15 };
+    const bandAvg = { bass: 0.10, lowmid: 0.09, mid: 0.07, highmid: 0.05, high: 0.03 };
+    const bandVal = { bass: 0, lowmid: 0, mid: 0, highmid: 0, high: 0 };
+
+    function setStatus(msg) { el('statusText').textContent = msg; }
+
+    function resetAgc() {
+      bandEnv.bass = 0.35; bandEnv.lowmid = 0.30; bandEnv.mid = 0.25; bandEnv.highmid = 0.20; bandEnv.high = 0.15;
+      bandAvg.bass = 0.10; bandAvg.lowmid = 0.09; bandAvg.mid = 0.07; bandAvg.highmid = 0.05; bandAvg.high = 0.03;
+    }
+
+    function applyLoadedImage(img, autoErase) {
+      bgImage = img;
+      const maxW = 1280, maxH = 960;
+      const ratio = Math.min(maxW / img.naturalWidth, maxH / img.naturalHeight, 1);
+      canvas.width = Math.round(img.naturalWidth * ratio);
+      canvas.height = Math.round(img.naturalHeight * ratio);
+      if (autoErase) {
+        settings.eraseOld = 0.92;
+        el('eraseOldSlider').value = 0.92;
+        el('eraseOldVal').textContent = '92%';
+      }
+      rebuildCleanBackground();
+    }
+
+    function makeNozzle(opts) {
+      return {
+        type: 'needle',
+        x: 0.5,
+        y: settings.waterY - 0.003,
+        band: 'mid',
+        height: 0.40,
+        width: 8,
+        angle: 0,
+        spread: 0.45,
+        arcSpan: 0.5,
+        arcCut: 0.72,
+        colorMode: 'band',
+        color: '#e838c4',
+        level: 0,
+        ...opts
+      };
+    }
+
+    function loadPresetPhoto() {
+      settings.waterY = 0.87;
+      el('waterYSlider').value = 0.87;
+      el('waterYVal').textContent = '87%';
+
+      const wy = 0.866;
+      nozzles = [];
+      particles = [];
+
+      nozzles.push(makeNozzle({ type: 'arc', x: 0.01, y: wy, band: 'bass',   height: 0.70, width: 20, arcSpan:  0.64, arcCut: 0.70, colorMode: 'band' }));
+      nozzles.push(makeNozzle({ type: 'arc', x: 0.14, y: wy, band: 'lowmid', height: 0.65, width: 17, arcSpan:  0.62, arcCut: 0.68, colorMode: 'band' }));
+      nozzles.push(makeNozzle({ type: 'arc', x: 0.86, y: wy, band: 'bass',   height: 0.70, width: 20, arcSpan: -0.66, arcCut: 0.70, colorMode: 'band' }));
+      nozzles.push(makeNozzle({ type: 'arc', x: 0.72, y: wy, band: 'lowmid', height: 0.62, width: 17, arcSpan: -0.58, arcCut: 0.66, colorMode: 'band' }));
+
+      const fans = [
+        [0.160, 'highmid', 0.24, 18, 0.52],
+        [0.305, 'mid',     0.26, 22, 0.56],
+        [0.495, 'bass',    0.27, 24, 0.58],
+        [0.685, 'mid',     0.26, 22, 0.56],
+        [0.840, 'highmid', 0.24, 18, 0.52]
+      ];
+      for (const [fx, band, h, w, sp] of fans) {
+        nozzles.push(makeNozzle({
+          type: 'fan', x: fx, y: wy, band, height: h, width: w, spread: sp, colorMode: 'band'
+        }));
+      }
+
+      const needles = [
+        [0.095, 'high',    0.34, 6],
+        [0.112, 'highmid', 0.42, 7],
+        [0.130, 'mid',     0.44, 8],
+        [0.143, 'mid',     0.44, 8],
+        [0.155, 'lowmid',  0.40, 7],
+
+        [0.218, 'high',    0.26, 5],
+        [0.262, 'lowmid',  0.42, 7],
+        [0.273, 'mid',     0.45, 8],
+        [0.285, 'lowmid',  0.46, 8],
+        [0.300, 'mid',     0.42, 7],
+        [0.320, 'highmid', 0.34, 6],
+        [0.355, 'high',    0.24, 5],
+
+        [0.405, 'high',    0.24, 5],
+        [0.483, 'bass',    0.43, 8],
+        [0.495, 'bass',    0.45, 9],
+        [0.530, 'bass',    0.45, 9],
+        [0.543, 'lowmid',  0.44, 8],
+        [0.556, 'mid',     0.40, 7],
+        [0.595, 'high',    0.24, 5],
+
+        [0.635, 'high',    0.24, 5],
+        [0.678, 'lowmid',  0.44, 8],
+        [0.692, 'mid',     0.46, 8],
+        [0.706, 'lowmid',  0.44, 8],
+        [0.720, 'highmid', 0.36, 7],
+        [0.772, 'high',    0.24, 5],
+
+        [0.835, 'mid',     0.40, 7],
+        [0.858, 'mid',     0.45, 8],
+        [0.875, 'lowmid',  0.45, 8],
+        [0.900, 'highmid', 0.42, 7],
+        [0.922, 'highmid', 0.38, 6],
+        [0.945, 'high',    0.34, 6]
+      ];
+      for (const [nx, band, h, w] of needles) {
+        nozzles.push(makeNozzle({
+          type: 'needle', x: nx, y: wy, band, height: h, width: w, colorMode: 'band'
+        }));
+      }
+
+      selectedIndex = 0;
+      updateNozzleUI();
+      rebuildCleanBackground();
+    }
+
+    function loadPresetCrown() {
+      particles = [];
+      nozzles = [
+        makeNozzle({ type: 'needle', x: 0.22, y: settings.waterY - 0.003, band: 'high',   height: 0.36, width: 10, angle: -18, colorMode: 'band' }),
+        makeNozzle({ type: 'fan',    x: 0.33, y: settings.waterY - 0.003, band: 'mid',    height: 0.30, width: 20, spread: 0.48, colorMode: 'band' }),
+        makeNozzle({ type: 'needle', x: 0.42, y: settings.waterY - 0.003, band: 'lowmid', height: 0.50, width: 12, angle: -5, colorMode: 'band' }),
+        makeNozzle({ type: 'needle', x: 0.50, y: settings.waterY - 0.003, band: 'bass',   height: 0.65, width: 15, angle: 0,  colorMode: 'band' }),
+        makeNozzle({ type: 'needle', x: 0.58, y: settings.waterY - 0.003, band: 'lowmid', height: 0.50, width: 12, angle: 5,  colorMode: 'band' }),
+        makeNozzle({ type: 'fan',    x: 0.67, y: settings.waterY - 0.003, band: 'mid',    height: 0.30, width: 20, spread: 0.48, colorMode: 'band' }),
+        makeNozzle({ type: 'needle', x: 0.78, y: settings.waterY - 0.003, band: 'high',   height: 0.36, width: 10, angle: 18, colorMode: 'band' })
+      ];
+      selectedIndex = 3;
+      updateNozzleUI();
+    }
+
+    function rebuildCleanBackground() {
+      if (!bgImage) {
+        hasCleanReady = false;
+        return;
+      }
+      const w = canvas.width;
+      const h = canvas.height;
+      cleanCanvas.width = w;
+      cleanCanvas.height = h;
+      cleanCtx.drawImage(bgImage, 0, 0, w, h);
+
+      const strength = settings.eraseOld;
+      if (strength <= 0.01) {
+        hasCleanReady = true;
+        return;
+      }
+
+      try {
+        const imgData = cleanCtx.getImageData(0, 0, w, h);
+        const d = imgData.data;
+        const waterPx = Math.floor(h * settings.waterY);
+        const ledKeepTop = Math.floor(h * (settings.waterY - 0.032));
+        const ledKeepBot = Math.floor(h * (settings.waterY - 0.004));
+
+        for (let y = 0; y < h; y++) {
+          const rowOff = y * w * 4;
+          let rowMask = 1.0;
+          if (y >= ledKeepTop && y <= ledKeepBot) {
+            rowMask = 1 - 0.55 * ((y - ledKeepTop) / Math.max(1, ledKeepBot - ledKeepTop));
+          } else if (y > ledKeepBot && y < waterPx + 3) {
+            rowMask = 0.25;
+          }
+
+          const isAbove = y < waterPx;
+          const skyBase = isAbove ? (16 - (y / Math.max(1, waterPx)) * 5) : 10;
+
+          for (let x = 0; x < w; x++) {
+            const i = rowOff + x * 4;
+            const r = d[i], g = d[i + 1], b = d[i + 2];
+            const max = r > g ? (r > b ? r : b) : (g > b ? g : b);
+            const min = r < g ? (r < b ? r : b) : (g < b ? g : b);
+            const sat = (max - min) / (max + 1);
+
+            if (isAbove) {
+              const chromaScore = Math.max(0, Math.min(1, (sat - 0.14) / 0.30));
+              const brightScore = Math.max(0, Math.min(1, (max - 48) / 70));
+              const pinkBlueBoost = (r + b > g * 2.15 && max > 30) ? 1.0 : 0.0;
+              const jetProb = Math.min(1, Math.max(chromaScore * 0.95, brightScore * 0.85, pinkBlueBoost * (max / 95)));
+              const blend = jetProb * strength * rowMask;
+
+              if (blend > 0.01) {
+                d[i]     = Math.round(r * (1 - blend) + skyBase * blend);
+                d[i + 1] = Math.round(g * (1 - blend) + skyBase * blend);
+                d[i + 2] = Math.round(b * (1 - blend) + (skyBase + 4) * blend);
+              }
+            } else {
+              const rBlend = Math.min(1, Math.max(0, (max - 30) / 100)) * strength * 0.72;
+              const luma = (r * 0.25 + g * 0.25 + b * 0.5) * 0.35;
+              d[i]     = Math.round(r * (1 - rBlend) + (luma * 0.65) * rBlend);
+              d[i + 1] = Math.round(g * (1 - rBlend) + (luma * 0.70) * rBlend);
+              d[i + 2] = Math.round(b * (1 - rBlend) + (luma * 0.95) * rBlend);
+            }
+          }
+        }
+
+        cleanCtx.putImageData(imgData, 0, 0);
+      } catch {
+        // Fallback for local file:// CORS restriction — photo still renders without pixel filter
+      }
+      hasCleanReady = true;
+    }
+
+    function applyWaterRipple(w, h, wy, timeSec) {
+      const amt = settings.ripple;
+      const startY = Math.floor(wy);
+      const waterH = h - startY;
+      if (amt <= 0.05 || waterH <= 4) return;
+
+      if (rippleCanvas.width !== w || rippleCanvas.height !== waterH) {
+        rippleCanvas.width = w;
+        rippleCanvas.height = waterH;
+      }
+
+      try {
+        rippleCtx.clearRect(0, 0, w, waterH);
+        rippleCtx.drawImage(canvas, 0, startY, w, waterH, 0, 0, w, waterH);
+
+        const scale = w / 1280;
+        const stripH = 2;
+
+        for (let yLocal = 0; yLocal < waterH; yLocal += stripH) {
+          const sh = Math.min(stripH, waterH - yLocal);
+          const yNorm = yLocal / Math.max(1, waterH);
+          const phase = Math.pow(yNorm, 0.72) * 26;
+          const wave =
+            Math.sin(phase - timeSec * 2.6) * 0.58 +
+            Math.sin(phase * 1.9 + timeSec * 1.7 + 1.4) * 0.28 +
+            Math.cos(phase * 0.55 - timeSec * 1.15) * 0.14;
+
+          const depthFade = Math.min(1, yNorm * 4.2);
+          const shiftX = wave * amt * scale * (0.15 + 0.95 * depthFade);
+
+          ctx.drawImage(rippleCanvas, 0, yLocal, w, sh, shiftX, startY + yLocal, w, sh);
+
+          if (wave > 0.48) {
+            const glint = (wave - 0.48) * 0.042 * depthFade * Math.min(1.5, amt / 3.0);
+            ctx.fillStyle = `rgba(220, 235, 255, ${glint})`;
+            ctx.fillRect(0, startY + yLocal, w, sh);
+          }
+        }
+      } catch {
+        // Ignore if canvas is tainted on local file://
+      }
+    }
+
+    function ensureAudioContext() {
+      if (!audioCtx) {
+        const AC = window.AudioContext || window.webkitAudioContext;
+        audioCtx = new AC();
+        analyser = audioCtx.createAnalyser();
+        analyser.fftSize = 2048;
+        analyser.smoothingTimeConstant = 0.45;
+        freqData = new Uint8Array(analyser.frequencyBinCount);
+        mediaStreamDest = audioCtx.createMediaStreamDestination();
+        analyser.connect(audioCtx.destination);
+        analyser.connect(mediaStreamDest);
+      }
+      if (audioCtx.state === 'suspended') audioCtx.resume();
+    }
+
+    function ensureMediaSource() {
+      ensureAudioContext();
+      if (!mediaSourceNode) {
+        mediaSourceNode = audioCtx.createMediaElementSource(audioEl);
+        mediaSourceNode.connect(analyser);
+      }
+    }
+
+    function updateBandLevels(dt) {
+      if (!freqData || !analyser || !audioCtx) {
+        for (const k in bandVal) bandVal[k] = 0;
+        return;
+      }
+      const nyquist = audioCtx.sampleRate / 2;
+      const maxIdx = freqData.length - 1;
+      const envUp = 1 - Math.exp(-dt * 4.5);
+      const envDown = 1 - Math.exp(-dt * 0.24);
+      const avgRate = 1 - Math.exp(-dt * 0.75);
+      const floorRatio = Math.min(0.66, Math.max(0, (settings.punch - 0.8) * 0.28));
+
+      for (const band of Object.keys(BAND_HZ)) {
+        const [fLo, fHi] = BAND_HZ[band];
+        const iStart = Math.max(1, Math.floor((fLo / nyquist) * maxIdx));
+        const iEnd = Math.min(maxIdx, Math.max(iStart + 1, Math.ceil((fHi / nyquist) * maxIdx)));
+
+        let sum = 0;
+        for (let i = iStart; i <= iEnd; i++) sum += freqData[i];
+        const raw = sum / ((iEnd - iStart + 1) * 255);
+
+        const minFloor = BAND_MIN_FLOOR[band];
+        if (raw > bandEnv[band]) bandEnv[band] += (raw - bandEnv[band]) * envUp;
+        else bandEnv[band] = Math.max(minFloor, bandEnv[band] + (raw - bandEnv[band]) * envDown);
+
+        bandAvg[band] += (raw - bandAvg[band]) * avgRate;
+
+        if (settings.autoGain) {
+          const cut = bandAvg[band] * floorRatio;
+          const denom = Math.max(0.06, bandEnv[band] - cut);
+          const base = Math.max(0, (raw - cut) / denom);
+          bandVal[band] = Math.min(1, Math.pow(base * settings.gain, settings.punch));
+        } else {
+          bandVal[band] = Math.min(1, Math.pow(raw * settings.gain, Math.max(0.7, settings.punch * 0.68)));
+        }
+      }
+    }
+
+    // Help Modal logic
+    function openHelp() { el('helpModal').classList.add('open'); }
+    function closeHelp() { el('helpModal').classList.remove('open'); }
+    el('helpBtn').addEventListener('click', openHelp);
+    el('helpCloseBtn').addEventListener('click', closeHelp);
+    el('helpModal').addEventListener('click', (e) => {
+      if (e.target === el('helpModal')) closeHelp();
+    });
+    window.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') closeHelp();
+    });
+
+    // Demo Show button: loads DEMO_PHOTO_URL + preset + hides markers + starts test-beat
+    el('demoShowBtn').addEventListener('click', () => {
+      // Unlock audio synchronously inside click gesture
+      ensureAudioContext();
+      settings.showMarkers = false;
+      el('showMarkers').checked = false;
+      setStatus('Завантажую демо-зображення...');
+
+      const img = new Image();
+      if (/^https?:\/\//i.test(DEMO_PHOTO_URL)) {
+        img.crossOrigin = 'anonymous';
+      }
+      img.onload = () => {
+        applyLoadedImage(img, true);
+        loadPresetPhoto();
+        startDemoBeat();
+        setStatus('Demo запущено: твоє фото + пресет «Як на фото» + тест-біт.');
+      };
+      img.onerror = () => {
+        loadPresetPhoto();
+        startDemoBeat();
+        setStatus(`Файл "${DEMO_PHOTO_URL}" не знайдено — запущено тест-біт на нічному фоні.`);
+      };
+      img.src = DEMO_PHOTO_URL;
+    });
+
+    el('photoInput').addEventListener('change', (e) => {
+      const file = e.target.files[0];
+      if (!file) return;
+      const img = new Image();
+      img.onload = () => {
+        applyLoadedImage(img, settings.eraseOld === 0);
+        setStatus(`Фото завантажено (${canvas.width}×${canvas.height}). Старі струмені приглушено на ${Math.round(settings.eraseOld * 100)}%.`);
+      };
+      img.src = URL.createObjectURL(file);
+    });
+
+    el('audioInput').addEventListener('change', (e) => {
+      const file = e.target.files[0];
+      if (!file) return;
+      stopDemoBeat();
+      ensureMediaSource();
+      resetAgc();
+      audioEl.src = URL.createObjectURL(file);
+      audioEl.load();
+      hasAudioFile = true;
+      audioEl.play().then(() => {
+        el('playBtn').textContent = '⏸ Пауза';
+        setStatus(`Грає: ${file.name}`);
+      }).catch(() => setStatus(`Трек готовий: ${file.name}. Натисни «Грати».`));
+    });
+
+    audioEl.addEventListener('timeupdate', () => {
+      if (audioEl.duration) {
+        el('seekBar').value = (audioEl.currentTime / audioEl.duration) * 100;
+        el('timeLabel').textContent = `${fmt(audioEl.currentTime)} / ${fmt(audioEl.duration)}`;
+      }
+    });
+    audioEl.addEventListener('ended', () => {
+      el('playBtn').textContent = '▶ Грати';
+      if (recorder && recorder.state === 'recording') stopRecording();
+    });
+    el('seekBar').addEventListener('input', () => {
+      if (hasAudioFile && audioEl.duration) audioEl.currentTime = (el('seekBar').value / 100) * audioEl.duration;
+    });
+
+    el('playBtn').addEventListener('click', () => {
+      if (demoRunning) {
+        stopDemoBeat();
+        el('playBtn').textContent = '▶ Грати';
+        return;
+      }
+      if (!hasAudioFile) {
+        setStatus('Завантаж MP3 або натисни «Тест-біт» / «✨ Demo».');
+        return;
+      }
+      ensureMediaSource();
+      if (audioEl.paused) {
+        audioEl.play();
+        el('playBtn').textContent = '⏸ Пауза';
+      } else {
+        audioEl.pause();
+        el('playBtn').textContent = '▶ Грати';
+      }
+    });
+
+    function triggerDemoStep() {
+      if (!audioCtx || !demoRunning) return;
+      const now = audioCtx.currentTime;
+      const s = demoStep % 16;
+
+      if (s % 4 === 0 || s === 14) {
+        const osc = audioCtx.createOscillator(), g = audioCtx.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(140, now);
+        osc.frequency.exponentialRampToValueAtTime(38, now + 0.16);
+        g.gain.setValueAtTime(0.85, now);
+        g.gain.exponentialRampToValueAtTime(0.001, now + 0.28);
+        osc.connect(g); g.connect(analyser);
+        osc.start(now); osc.stop(now + 0.3);
+      }
+
+      const bassNotes = [55, 55, 65.4, 55, 73.4, 73.4, 65.4, 49];
+      if (s % 2 === 0) {
+        const osc = audioCtx.createOscillator(), f = audioCtx.createBiquadFilter(), g = audioCtx.createGain();
+        osc.type = 'sawtooth';
+        osc.frequency.setValueAtTime(bassNotes[(s / 2) % bassNotes.length], now);
+        f.type = 'lowpass'; f.frequency.setValueAtTime(520, now); f.frequency.exponentialRampToValueAtTime(150, now + 0.22);
+        g.gain.setValueAtTime(0.24, now); g.gain.exponentialRampToValueAtTime(0.001, now + 0.25);
+        osc.connect(f); f.connect(g); g.connect(analyser);
+        osc.start(now); osc.stop(now + 0.26);
+      }
+
+      if (s === 4 || s === 12) {
+        const buf = audioCtx.createBuffer(1, Math.floor(audioCtx.sampleRate * 0.14), audioCtx.sampleRate);
+        const data = buf.getChannelData(0);
+        for (let i = 0; i < data.length; i++) data[i] = (Math.random() * 2 - 1) * (1 - i / data.length);
+        const src = audioCtx.createBufferSource(); src.buffer = buf;
+        const bp = audioCtx.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = 2200;
+        const g = audioCtx.createGain(); g.gain.setValueAtTime(0.42, now); g.gain.exponentialRampToValueAtTime(0.001, now + 0.14);
+        src.connect(bp); bp.connect(g); g.connect(analyser); src.start(now);
+      }
+
+      if (s % 2 === 1) {
+        const buf = audioCtx.createBuffer(1, Math.floor(audioCtx.sampleRate * 0.05), audioCtx.sampleRate);
+        const data = buf.getChannelData(0);
+        for (let i = 0; i < data.length; i++) data[i] = (Math.random() * 2 - 1) * (1 - i / data.length);
+        const src = audioCtx.createBufferSource(); src.buffer = buf;
+        const hp = audioCtx.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = 6500;
+        const g = audioCtx.createGain(); g.gain.setValueAtTime(0.22, now); g.gain.exponentialRampToValueAtTime(0.001, now + 0.05);
+        src.connect(hp); hp.connect(g); g.connect(analyser); src.start(now);
+      }
+
+      const arp = [440, 523.25, 659.25, 783.99, 659.25, 523.25, 587.33, 880];
+      if (s % 2 === 0 || s % 3 === 0) {
+        const osc = audioCtx.createOscillator(), g = audioCtx.createGain();
+        osc.type = 'triangle'; osc.frequency.setValueAtTime(arp[s % arp.length], now);
+        g.gain.setValueAtTime(0.16, now); g.gain.exponentialRampToValueAtTime(0.001, now + 0.19);
+        osc.connect(g); g.connect(analyser); osc.start(now); osc.stop(now + 0.2);
+      }
+      demoStep++;
+    }
+
+    function startDemoBeat() {
+      stopDemoBeat();
+      if (hasAudioFile && !audioEl.paused) audioEl.pause();
+      ensureAudioContext();
+      resetAgc();
+      demoRunning = true;
+      demoStep = 0;
+      triggerDemoStep();
+      demoTimer = setInterval(triggerDemoStep, 125);
+      el('demoBtn').classList.add('active');
+      el('playBtn').textContent = '⏸ Стоп';
+    }
+    function stopDemoBeat() {
+      demoRunning = false;
+      if (demoTimer) { clearInterval(demoTimer); demoTimer = null; }
+      el('demoBtn').classList.remove('active');
+    }
+    el('demoBtn').addEventListener('click', () => {
+      if (demoRunning) { stopDemoBeat(); el('playBtn').textContent = '▶ Грати'; setStatus('Тест-біт зупинено.'); }
+      else { startDemoBeat(); setStatus('Грає тест-біт (120 BPM).'); }
+    });
+
+    const bindSlider = (id, key, valId, fmtFn, cb) => {
+      const inp = el(id), out = el(valId);
+      inp.addEventListener('input', () => {
+        settings[key] = parseFloat(inp.value);
+        out.textContent = fmtFn(settings[key]);
+        if (cb) cb();
+      });
+    };
+    bindSlider('punchSlider', 'punch', 'punchVal', v => v.toFixed(2));
+    bindSlider('gainSlider', 'gain', 'gainVal', v => `${v.toFixed(2)}x`);
+    bindSlider('smoothSlider', 'smooth', 'smoothVal', v => v.toFixed(2));
+    bindSlider('bgDimSlider', 'bgDim', 'bgDimVal', v => `${Math.round(v * 100)}%`);
+    bindSlider('glowSlider', 'glow', 'glowVal', v => v.toFixed(2));
+    bindSlider('waterYSlider', 'waterY', 'waterYVal', v => `${Math.round(v * 100)}%`, rebuildCleanBackground);
+    bindSlider('rippleSlider', 'ripple', 'rippleVal', v => v <= 0.05 ? 'вимк.' : `${v.toFixed(1)} px`);
+    bindSlider('hueSpeedSlider', 'hueSpeed', 'hueSpeedVal', v => `${Math.round(v)}`);
+    bindSlider('eraseOldSlider', 'eraseOld', 'eraseOldVal', v => `${Math.round(v * 100)}%`, rebuildCleanBackground);
+
+    el('autoGain').addEventListener('change', (e) => { settings.autoGain = e.target.checked; resetAgc(); });
+    el('showMarkers').addEventListener('change', (e) => settings.showMarkers = e.target.checked);
+    el('enableReflect').addEventListener('change', (e) => settings.enableReflect = e.target.checked);
+
+    function updateNozzleUI() {
+      const empty = el('nozzleEmpty');
+      const editor = el('nozzleEditor');
+      if (selectedIndex < 0 || selectedIndex >= nozzles.length) {
+        empty.style.display = 'block';
+        editor.style.display = 'none';
+        return;
+      }
+      const n = nozzles[selectedIndex];
+      const cut = n.arcCut ?? 0.72;
+      empty.style.display = 'none';
+      editor.style.display = 'flex';
+      el('nozzleLabel').textContent = `Форсунка #${selectedIndex + 1}`;
+      el('nType').value = n.type;
+      el('nBand').value = n.band;
+      el('nHeight').value = n.height; el('nHeightVal').textContent = `${Math.round(n.height * 100)}%`;
+      el('nWidth').value = n.width; el('nWidthVal').textContent = `${n.width}px`;
+      el('nAngle').value = n.angle; el('nAngleVal').textContent = `${n.angle}°`;
+      el('nSpread').value = n.spread; el('nSpreadVal').textContent = `${Math.round(n.spread * 100)}%`;
+      el('nArcSpan').value = n.arcSpan; el('nArcSpanVal').textContent = `${Math.round(n.arcSpan * 100)}%`;
+      el('nArcCut').value = cut; el('nArcCutVal').textContent = `${Math.round(cut * 100)}%`;
+      el('nColorMode').value = n.colorMode;
+      el('nColor').value = n.color;
+
+      el('angleWrap').style.display = n.type === 'arc' ? 'none' : 'flex';
+      el('spreadWrap').style.display = n.type === 'fan' ? 'flex' : 'none';
+      el('arcSpanWrap').style.display = n.type === 'arc' ? 'flex' : 'none';
+      el('arcCutWrap').style.display = n.type === 'arc' ? 'flex' : 'none';
+      el('fixedColorWrap').style.display = n.colorMode === 'fixed' ? 'flex' : 'none';
+    }
+
+    el('nType').addEventListener('change', (e) => { if (selectedIndex >= 0) { nozzles[selectedIndex].type = e.target.value; updateNozzleUI(); } });
+    el('nBand').addEventListener('change', (e) => { if (selectedIndex >= 0) nozzles[selectedIndex].band = e.target.value; });
+    el('nHeight').addEventListener('input', (e) => { if (selectedIndex >= 0) { nozzles[selectedIndex].height = parseFloat(e.target.value); el('nHeightVal').textContent = `${Math.round(e.target.value * 100)}%`; } });
+    el('nWidth').addEventListener('input', (e) => { if (selectedIndex >= 0) { nozzles[selectedIndex].width = parseInt(e.target.value, 10); el('nWidthVal').textContent = `${e.target.value}px`; } });
+    el('nAngle').addEventListener('input', (e) => { if (selectedIndex >= 0) { nozzles[selectedIndex].angle = parseInt(e.target.value, 10); el('nAngleVal').textContent = `${e.target.value}°`; } });
+    el('nSpread').addEventListener('input', (e) => { if (selectedIndex >= 0) { nozzles[selectedIndex].spread = parseFloat(e.target.value); el('nSpreadVal').textContent = `${Math.round(e.target.value * 100)}%`; } });
+    el('nArcSpan').addEventListener('input', (e) => { if (selectedIndex >= 0) { nozzles[selectedIndex].arcSpan = parseFloat(e.target.value); el('nArcSpanVal').textContent = `${Math.round(e.target.value * 100)}%`; } });
+    el('nArcCut').addEventListener('input', (e) => { if (selectedIndex >= 0) { nozzles[selectedIndex].arcCut = parseFloat(e.target.value); el('nArcCutVal').textContent = `${Math.round(e.target.value * 100)}%`; } });
+    el('nColorMode').addEventListener('change', (e) => { if (selectedIndex >= 0) { nozzles[selectedIndex].colorMode = e.target.value; el('fixedColorWrap').style.display = e.target.value === 'fixed' ? 'flex' : 'none'; } });
+    el('nColor').addEventListener('input', (e) => { if (selectedIndex >= 0) nozzles[selectedIndex].color = e.target.value; });
+
+    el('applyAllColorBtn').addEventListener('click', () => {
+      const mode = el('nColorMode').value;
+      const col = el('nColor').value;
+      for (const n of nozzles) { n.colorMode = mode; n.color = col; }
+      const names = { band: '«Авто за частотою»', rainbow: '«Перелив веселкою»', fixed: `«Свій колір (${col})»` };
+      setStatus(`Режим ${names[mode] || mode} застосовано до всіх (${nozzles.length}) форсунок.`);
+    });
+
+    el('mirrorBtn').addEventListener('click', () => {
+      if (selectedIndex < 0) return;
+      const src = nozzles[selectedIndex];
+      nozzles.push({
+        ...src,
+        x: Math.max(0.01, Math.min(0.99, 1 - src.x)),
+        angle: -src.angle,
+        arcSpan: -src.arcSpan,
+        level: 0
+      });
+      selectedIndex = nozzles.length - 1;
+      updateNozzleUI();
+    });
+
+    el('deleteBtn').addEventListener('click', () => {
+      if (selectedIndex < 0) return;
+      nozzles.splice(selectedIndex, 1);
+      selectedIndex = Math.min(selectedIndex, nozzles.length - 1);
+      updateNozzleUI();
+    });
+
+    el('presetPhoto').addEventListener('click', loadPresetPhoto);
+    el('presetCrown').addEventListener('click', loadPresetCrown);
+    el('clearBtn').addEventListener('click', () => { nozzles = []; particles = []; selectedIndex = -1; updateNozzleUI(); });
+
+    el('saveCfgBtn').addEventListener('click', () => {
+      const payload = { settings, nozzles: nozzles.map(({ level, ...rest }) => rest) };
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' }));
+      a.download = 'fountain-v2-config.json';
+      a.click();
+    });
+
+    el('loadCfgInput').addEventListener('change', (e) => {
+      const file = e.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        try {
+          const data = JSON.parse(reader.result);
+          if (Array.isArray(data.nozzles)) {
+            nozzles = data.nozzles.map(n => makeNozzle({ ...n, level: 0 }));
+            selectedIndex = nozzles.length ? 0 : -1;
+            updateNozzleUI();
+          }
+          if (data.settings) {
+            Object.assign(settings, data.settings);
+            const rVal = settings.ripple ?? 3.2;
+            settings.ripple = rVal;
+            el('autoGain').checked = settings.autoGain !== false;
+            el('punchSlider').value = settings.punch ?? 1.85; el('punchVal').textContent = (settings.punch ?? 1.85).toFixed(2);
+            el('gainSlider').value = settings.gain; el('gainVal').textContent = `${settings.gain.toFixed(2)}x`;
+            el('smoothSlider').value = settings.smooth; el('smoothVal').textContent = settings.smooth.toFixed(2);
+            el('bgDimSlider').value = settings.bgDim; el('bgDimVal').textContent = `${Math.round(settings.bgDim * 100)}%`;
+            el('glowSlider').value = settings.glow; el('glowVal').textContent = settings.glow.toFixed(2);
+            el('waterYSlider').value = settings.waterY; el('waterYVal').textContent = `${Math.round(settings.waterY * 100)}%`;
+            el('rippleSlider').value = rVal; el('rippleVal').textContent = rVal <= 0.05 ? 'вимк.' : `${rVal.toFixed(1)} px`;
+            el('hueSpeedSlider').value = settings.hueSpeed; el('hueSpeedVal').textContent = `${Math.round(settings.hueSpeed)}`;
+            el('eraseOldSlider').value = settings.eraseOld || 0; el('eraseOldVal').textContent = `${Math.round((settings.eraseOld || 0) * 100)}%`;
+            el('enableReflect').checked = settings.enableReflect;
+            rebuildCleanBackground();
+            resetAgc();
+          }
+          setStatus('Конфігурацію завантажено.');
+        } catch { setStatus('Помилка читання JSON.'); }
+      };
+      reader.readAsText(file);
+    });
+
+    function getCanvasPos(e) {
+      const rect = canvas.getBoundingClientRect();
+      return {
+        x: Math.max(0, Math.min(1, (e.clientX - rect.left) / rect.width)),
+        y: Math.max(0, Math.min(1, (e.clientY - rect.top) / rect.height)),
+        px: (e.clientX - rect.left) * (canvas.width / rect.width),
+        py: (e.clientY - rect.top) * (canvas.height / rect.height)
+      };
+    }
+
+    function findNozzleAt(px, py) {
+      const r = Math.max(16, canvas.width * 0.015);
+      for (let i = nozzles.length - 1; i >= 0; i--) {
+        const dx = nozzles[i].x * canvas.width - px;
+        const dy = nozzles[i].y * canvas.height - py;
+        if (dx * dx + dy * dy <= r * r) return i;
+      }
+      return -1;
+    }
+
+    canvas.addEventListener('pointerdown', (e) => {
+      if (e.button === 2) return;
+      const pos = getCanvasPos(e);
+      const hit = findNozzleAt(pos.px, pos.py);
+      if (hit >= 0) {
+        selectedIndex = hit;
+        draggingIndex = hit;
+        canvas.setPointerCapture(e.pointerId);
+        updateNozzleUI();
+      } else {
+        nozzles.push(makeNozzle({
+          x: pos.x,
+          y: pos.y,
+          type: 'needle',
+          band: pos.x > 0.35 && pos.x < 0.65 ? 'bass' : 'mid',
+          height: 0.40,
+          width: 8,
+          colorMode: 'band'
+        }));
+        selectedIndex = nozzles.length - 1;
+        draggingIndex = selectedIndex;
+        updateNozzleUI();
+      }
+    });
+
+    canvas.addEventListener('pointermove', (e) => {
+      if (draggingIndex < 0) return;
+      const pos = getCanvasPos(e);
+      nozzles[draggingIndex].x = pos.x;
+      nozzles[draggingIndex].y = pos.y;
+    });
+    canvas.addEventListener('pointerup', () => { draggingIndex = -1; });
+
+    canvas.addEventListener('contextmenu', (e) => {
+      e.preventDefault();
+      const pos = getCanvasPos(e);
+      const hit = findNozzleAt(pos.px, pos.py);
+      if (hit >= 0) {
+        nozzles.splice(hit, 1);
+        if (selectedIndex === hit) selectedIndex = nozzles.length ? Math.min(hit, nozzles.length - 1) : -1;
+        else if (selectedIndex > hit) selectedIndex--;
+        updateNozzleUI();
+      }
+    });
+
+    function pickMimeType() {
+      const types = ['video/mp4;codecs=avc1,mp4a.40.2', 'video/mp4', 'video/webm;codecs=vp9,opus', 'video/webm;codecs=vp8,opus', 'video/webm'];
+      return types.find(t => window.MediaRecorder && MediaRecorder.isTypeSupported(t)) || '';
+    }
+    function startRecording() {
+      ensureAudioContext();
+      if (!demoRunning && hasAudioFile && audioEl.paused) {
+        audioEl.play().catch(() => {});
+        el('playBtn').textContent = '⏸ Пауза';
+      }
+      let canvasStream;
+      try {
+        canvasStream = canvas.captureStream(60);
+      } catch {
+        setStatus('Не вдалося почати запис: браузер заблокував доступ до локального зображення. Завантаж фото кнопкою «Завантажити фото» або відкрий сайт через сервер.');
+        return;
+      }
+      const mimeType = pickMimeType();
+      const stream = new MediaStream([
+        ...canvasStream.getVideoTracks(),
+        ...(mediaStreamDest ? mediaStreamDest.stream.getAudioTracks() : [])
+      ]);
+      recChunks = [];
+      try { recorder = new MediaRecorder(stream, mimeType ? { mimeType, videoBitsPerSecond: 6_500_000 } : undefined); }
+      catch { recorder = new MediaRecorder(stream); }
+      recorder.ondataavailable = (e) => { if (e.data && e.data.size > 0) recChunks.push(e.data); };
+      recorder.onstop = () => {
+        const finalMime = recorder.mimeType || mimeType || 'video/webm';
+        const ext = finalMime.includes('mp4') ? 'mp4' : 'webm';
+        const a = document.createElement('a');
+        a.href = URL.createObjectURL(new Blob(recChunks, { type: finalMime }));
+        a.download = `musical-fountain.${ext}`;
+        a.click();
+        setStatus(`Відео збережено: musical-fountain.${ext}`);
+      };
+      recorder.start();
+      recStartTime = Date.now();
+      el('recBadge').classList.add('active');
+      el('recordBtn').textContent = '⏹ Зупинити і зберегти';
+      el('recordBtn').classList.remove('ok');
+      el('recordBtn').classList.add('danger');
+      recTimer = setInterval(() => { el('recTime').textContent = `REC ${fmt((Date.now() - recStartTime) / 1000)}`; }, 250);
+    }
+    function stopRecording() {
+      if (recorder && recorder.state === 'recording') recorder.stop();
+      clearInterval(recTimer);
+      el('recBadge').classList.remove('active');
+      el('recordBtn').textContent = '⏺ Записати відео';
+      el('recordBtn').classList.remove('danger');
+      el('recordBtn').classList.add('ok');
+    }
+    el('recordBtn').addEventListener('click', () => {
+      if (recorder && recorder.state === 'recording') stopRecording();
+      else startRecording();
+    });
+
+    function fmt(sec) {
+      sec = Math.max(0, Math.floor(sec || 0));
+      return `${String(Math.floor(sec / 60)).padStart(2, '0')}:${String(sec % 60).padStart(2, '0')}`;
+    }
+    function hexToRgb(hex) {
+      const num = parseInt(hex.replace('#', ''), 16);
+      return { r: (num >> 16) & 255, g: (num >> 8) & 255, b: num & 255 };
+    }
+    function hslToRgb(h, s, l) {
+      h = ((h % 360) + 360) % 360;
+      const c = (1 - Math.abs(2 * l - 1)) * s;
+      const x = c * (1 - Math.abs(((h / 60) % 2) - 1));
+      const m = l - c / 2;
+      let r = 0, g = 0, b = 0;
+      if (h < 60) [r, g, b] = [c, x, 0];
+      else if (h < 120) [r, g, b] = [x, c, 0];
+      else if (h < 180) [r, g, b] = [0, c, x];
+      else if (h < 240) [r, g, b] = [0, x, c];
+      else if (h < 300) [r, g, b] = [x, 0, c];
+      else [r, g, b] = [c, 0, x];
+      return { r: Math.round((r + m) * 255), g: Math.round((g + m) * 255), b: Math.round((b + m) * 255) };
+    }
+    function getNozzleColor(n, idx) {
+      if (n.colorMode === 'fixed') return hexToRgb(n.color);
+      if (n.colorMode === 'band') return hslToRgb(BAND_HUES[n.band] + hueOffset * 0.2, 0.92, 0.6);
+      return hslToRgb(290 + Math.sin((hueOffset + idx * 24) * Math.PI / 180) * 60, 0.95, 0.6);
+    }
+    function getFreqHue(hz) {
+      if (hz < 180) return BAND_HUES.bass;
+      if (hz < 550) return BAND_HUES.lowmid;
+      if (hz < 2100) return BAND_HUES.mid;
+      if (hz < 5500) return BAND_HUES.highmid;
+      return BAND_HUES.high;
+    }
+
+    function drawDefaultBackground(w, h) {
+      const sky = ctx.createLinearGradient(0, 0, 0, h * settings.waterY);
+      sky.addColorStop(0, '#04060d');
+      sky.addColorStop(1, '#0d1426');
+      ctx.fillStyle = sky;
+      ctx.fillRect(0, 0, w, h * settings.waterY);
+      const waterGrad = ctx.createLinearGradient(0, h * settings.waterY, 0, h);
+      waterGrad.addColorStop(0, '#091020');
+      waterGrad.addColorStop(1, '#02040a');
+      ctx.fillStyle = waterGrad;
+      ctx.fillRect(0, h * settings.waterY, w, h * (1 - settings.waterY));
+      ctx.strokeStyle = 'rgba(200, 140, 255, 0.22)';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(0, h * settings.waterY);
+      ctx.lineTo(w, h * settings.waterY);
+      ctx.stroke();
+    }
+
+    function drawBaseGlow(x, y, radius, rgb, energy, alphaScale) {
+      const g = ctx.createRadialGradient(x, y, 0.5, x, y, radius);
+      g.addColorStop(0, `rgba(255, 255, 255, ${Math.min(1, 0.6 * energy * alphaScale)})`);
+      g.addColorStop(0.28, `rgba(${Math.min(255, rgb.r + 60)}, ${Math.min(255, rgb.g + 40)}, ${Math.min(255, rgb.b + 60)}, ${0.52 * energy * alphaScale})`);
+      g.addColorStop(1, `rgba(${rgb.r}, ${rgb.g}, ${rgb.b}, 0)`);
+      ctx.fillStyle = g;
+      ctx.beginPath();
+      ctx.arc(x, y, radius, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    function drawNozzleJet(n, rgb, isRefl, timeSec) {
+      const w = canvas.width, h = canvas.height;
+      const e = n.level;
+      if (e < 0.025) return;
+      const scale = w / 1280;
+      const alphaScale = (isRefl ? 0.30 : 1.0) * settings.glow;
+      const x = n.x * w;
+      const baseY = n.y * h;
+
+      ctx.save();
+      ctx.globalCompositeOperation = 'lighter';
+
+      if (isRefl) {
+        const wy = h * settings.waterY;
+        ctx.translate(0, wy * 2);
+        ctx.scale(1, -0.78);
+      }
+
+      if (n.type === 'needle') {
+        const jetLen = h * n.height * (0.10 + 0.90 * e);
+        const bw = n.width * scale * (0.72 + 0.48 * e);
+        ctx.save();
+        ctx.translate(x, baseY);
+        ctx.rotate((n.angle * Math.PI) / 180);
+
+        drawBaseGlow(0, 0, Math.max(18, bw * 4.2), rgb, e, alphaScale * 0.9);
+
+        const g1 = ctx.createLinearGradient(0, 0, 0, -jetLen);
+        g1.addColorStop(0, `rgba(${rgb.r}, ${rgb.g}, ${rgb.b}, ${0.58 * alphaScale})`);
+        g1.addColorStop(0.65, `rgba(${rgb.r}, ${rgb.g}, ${rgb.b}, ${0.32 * alphaScale})`);
+        g1.addColorStop(1, `rgba(${rgb.r}, ${rgb.g}, ${rgb.b}, 0)`);
+        ctx.fillStyle = g1;
+        ctx.beginPath();
+        ctx.moveTo(-bw * 1.15, 0);
+        ctx.lineTo(-bw * 0.25, -jetLen);
+        ctx.lineTo(bw * 0.25, -jetLen);
+        ctx.lineTo(bw * 1.15, 0);
+        ctx.closePath();
+        ctx.fill();
+
+        const g2 = ctx.createLinearGradient(0, 0, 0, -jetLen * 0.96);
+        g2.addColorStop(0, `rgba(255, 255, 255, ${0.88 * Math.min(1, e + 0.3) * alphaScale})`);
+        g2.addColorStop(0.45, `rgba(${Math.min(255, rgb.r + 90)}, ${Math.min(255, rgb.g + 90)}, ${Math.min(255, rgb.b + 90)}, ${0.65 * alphaScale})`);
+        g2.addColorStop(1, `rgba(${rgb.r}, ${rgb.g}, ${rgb.b}, 0)`);
+        ctx.fillStyle = g2;
+        ctx.beginPath();
+        ctx.moveTo(-bw * 0.36, 0);
+        ctx.lineTo(-0.5, -jetLen * 0.96);
+        ctx.lineTo(0.5, -jetLen * 0.96);
+        ctx.lineTo(bw * 0.36, 0);
+        ctx.closePath();
+        ctx.fill();
+
+        ctx.restore();
+      } else if (n.type === 'fan') {
+        const jetLen = h * n.height * (0.18 + 0.82 * e);
+        const rays = 15;
+        const maxRad = (0.16 + n.spread * 0.42);
+        ctx.save();
+        ctx.translate(x, baseY);
+        ctx.rotate((n.angle * Math.PI) / 180);
+
+        drawBaseGlow(0, 0, (28 + n.width * 1.8) * scale, rgb, e, alphaScale);
+
+        const halfTop = Math.tan(maxRad) * jetLen;
+        const haze = ctx.createLinearGradient(0, 0, 0, -jetLen);
+        haze.addColorStop(0, `rgba(255, 240, 252, ${0.56 * e * alphaScale})`);
+        haze.addColorStop(0.35, `rgba(${rgb.r}, ${rgb.g}, ${rgb.b}, ${0.38 * alphaScale})`);
+        haze.addColorStop(1, `rgba(${rgb.r}, ${rgb.g}, ${rgb.b}, 0)`);
+        ctx.fillStyle = haze;
+        ctx.beginPath();
+        ctx.moveTo(-n.width * 0.55 * scale, 0);
+        ctx.lineTo(-halfTop, -jetLen);
+        ctx.lineTo(halfTop, -jetLen);
+        ctx.lineTo(n.width * 0.55 * scale, 0);
+        ctx.closePath();
+        ctx.fill();
+
+        for (let i = 0; i < rays; i++) {
+          const t = (i / (rays - 1)) * 2 - 1;
+          const a = t * maxRad;
+          const rLen = jetLen * (0.88 + Math.cos(t * 2.2) * 0.12 + Math.sin(timeSec * 8 + i * 1.7) * 0.03);
+          const rg = ctx.createLinearGradient(0, 0, Math.sin(a) * rLen, -Math.cos(a) * rLen);
+          rg.addColorStop(0, `rgba(255, 255, 255, ${0.65 * e * alphaScale})`);
+          rg.addColorStop(0.55, `rgba(${Math.min(255, rgb.r + 70)}, ${Math.min(255, rgb.g + 60)}, ${Math.min(255, rgb.b + 80)}, ${0.36 * alphaScale})`);
+          rg.addColorStop(1, `rgba(${rgb.r}, ${rgb.g}, ${rgb.b}, 0)`);
+          ctx.strokeStyle = rg;
+          ctx.lineWidth = (1.6 + (1 - Math.abs(t)) * 1.4) * scale;
+          ctx.beginPath();
+          ctx.moveTo(t * n.width * 0.35 * scale, 0);
+          ctx.lineTo(Math.sin(a) * rLen, -Math.cos(a) * rLen);
+          ctx.stroke();
+        }
+        ctx.restore();
+      } else if (n.type === 'arc') {
+        const H = h * n.height * (0.34 + 0.66 * e);
+        const dx = n.arcSpan * w * (0.42 + 0.58 * e);
+        const ctrlX = x + dx * 0.5;
+        const ctrlY = baseY - 2 * H;
+        const lw = n.width * scale * (0.45 + 0.55 * e);
+        const cut = n.arcCut ?? 0.72;
+
+        drawBaseGlow(x, baseY, 24 * scale, rgb, e, alphaScale * 0.85);
+
+        const segs = 22;
+        const maxT = Math.min(0.86, cut * 0.94);
+        ctx.lineCap = 'round';
+        for (let i = 0; i < segs; i++) {
+          const t0 = (i / segs) * maxT;
+          const t1 = ((i + 1) / segs) * maxT;
+          const u = i / segs;
+
+          const p0x = (1 - t0) * (1 - t0) * x + 2 * (1 - t0) * t0 * ctrlX + t0 * t0 * (x + dx);
+          const p0y = (1 - t0) * (1 - t0) * baseY + 2 * (1 - t0) * t0 * ctrlY + t0 * t0 * baseY;
+          const p1x = (1 - t1) * (1 - t1) * x + 2 * (1 - t1) * t1 * ctrlX + t1 * t1 * (x + dx);
+          const p1y = (1 - t1) * (1 - t1) * baseY + 2 * (1 - t1) * t1 * ctrlY + t1 * t1 * baseY;
+
+          const fade = Math.pow(1 - u, 1.65) * (0.25 + 0.75 * e) * alphaScale;
+          const mistW = lw * (0.65 + u * 3.2);
+
+          ctx.strokeStyle = `rgba(${rgb.r}, ${rgb.g}, ${rgb.b}, ${0.18 * fade})`;
+          ctx.lineWidth = mistW;
+          ctx.beginPath();
+          ctx.moveTo(p0x, p0y);
+          ctx.lineTo(p1x, p1y);
+          ctx.stroke();
+
+          if (u < 0.70) {
+            const coreFade = Math.pow(1 - u / 0.70, 1.9) * (0.3 + 0.7 * e) * alphaScale;
+            ctx.strokeStyle = `rgba(${Math.min(255, rgb.r + 85)}, ${Math.min(255, rgb.g + 70)}, ${Math.min(255, rgb.b + 95)}, ${0.28 * coreFade})`;
+            ctx.lineWidth = lw * (0.34 + u * 0.72);
+            ctx.beginPath();
+            ctx.moveTo(p0x, p0y);
+            ctx.lineTo(p1x, p1y);
+            ctx.stroke();
+          }
+        }
+      }
+
+      ctx.restore();
+    }
+
+    function spawnParticles(n, rgb) {
+      if (n.level < 0.06 || particles.length > 3200) return;
+      const w = canvas.width, h = canvas.height, scale = w / 1280;
+
+      if (n.type === 'arc') {
+        const g = h * 1.15;
+        const H = h * n.height * (0.34 + 0.66 * n.level);
+        const dx = n.arcSpan * w * (0.42 + 0.58 * n.level);
+        const vy0 = -Math.sqrt(2 * g * Math.max(10, H));
+        const tPeak = -vy0 / g;
+        const T = 2 * tPeak;
+        const vx0 = dx / Math.max(0.1, T);
+        const cut = n.arcCut ?? 0.72;
+
+        const count = Math.floor(4 + n.level * 12);
+        for (let i = 0; i < count; i++) {
+          if (particles.length > 3200) break;
+          const isMist = Math.random() < 0.42;
+          const spread = isMist ? 0.095 : 0.042;
+          const vx = vx0 * (1 + (Math.random() - 0.5) * spread * 1.6) + (Math.random() - 0.5) * 26 * scale;
+          const vy = vy0 * (1 + (Math.random() - 0.5) * spread);
+          particles.push({
+            kind: 'arc',
+            isMist,
+            reflect: !isMist && Math.random() < 0.35,
+            x: n.x * w + (Math.random() - 0.5) * n.width * 0.45 * scale,
+            y: n.y * h + (Math.random() - 0.5) * 4 * scale,
+            vx,
+            vy,
+            g: g * (isMist ? 0.94 : 1.0),
+            r: (isMist ? (2.2 + Math.random() * 4.2) : (1.1 + Math.random() * 1.8)) * scale,
+            life: T * (isMist ? (cut * 0.56 + Math.random() * cut * 0.38) : (cut * 0.72 + Math.random() * cut * 0.30)),
+            age: 0,
+            rgb
+          });
+        }
+        return;
+      }
+
+      const count = n.type === 'fan' ? Math.floor(1 + n.level * 2) : (Math.random() < n.level ? 1 : 0);
+      const rad = (n.angle * Math.PI) / 180;
+      const maxSpread = n.type === 'fan' ? (0.16 + n.spread * 0.42) : 0.05;
+      const speed = h * n.height * (1.25 + 1.0 * n.level);
+      for (let i = 0; i < count; i++) {
+        const a = rad + (Math.random() - 0.5) * maxSpread * 2;
+        particles.push({
+          kind: 'spray',
+          x: n.x * w + (Math.random() - 0.5) * n.width * 0.5 * scale,
+          y: n.y * h,
+          vx: Math.sin(a) * speed,
+          vy: -Math.cos(a) * speed * (0.65 + Math.random() * 0.4),
+          g: h * 1.45,
+          r: (1.0 + Math.random() * 1.9) * scale,
+          life: 0.38 + Math.random() * 0.42,
+          age: 0,
+          rgb
+        });
+      }
+    }
+
+    function drawMiniSpectrum() {
+      const mw = miniSpec.width, mh = miniSpec.height;
+      mctx.clearRect(0, 0, mw, mh);
+      if (!freqData || !audioCtx) return;
+
+      const bars = 48;
+      const bw = mw / bars;
+      const nyquist = audioCtx.sampleRate / 2;
+      const maxIdx = freqData.length - 1;
+      const fMin = 25, fMax = 14000;
+      const logRatio = Math.log(fMax / fMin);
+
+      for (let i = 0; i < bars; i++) {
+        const f0 = fMin * Math.exp((i / bars) * logRatio);
+        const f1 = fMin * Math.exp(((i + 1) / bars) * logRatio);
+        const idx0 = Math.max(1, Math.floor((f0 / nyquist) * maxIdx));
+        const idx1 = Math.min(maxIdx, Math.max(idx0, Math.ceil((f1 / nyquist) * maxIdx)));
+
+        let sum = 0;
+        for (let j = idx0; j <= idx1; j++) sum += freqData[j];
+        const raw = sum / ((idx1 - idx0 + 1) * 255);
+        const v = Math.min(1, raw * (settings.autoGain ? 1.15 : settings.gain));
+        const bh = Math.min(mh, v * mh);
+
+        mctx.fillStyle = `hsl(${getFreqHue((f0 + f1) * 0.5)}, 90%, 60%)`;
+        mctx.fillRect(i * bw + 1, mh - bh, bw - 2, bh);
+      }
+    }
+
+    function animate(now) {
+      requestAnimationFrame(animate);
+      const dt = Math.min(0.05, (now - lastTime) / 1000);
+      lastTime = now;
+      const timeSec = now / 1000;
+      hueOffset = (hueOffset + settings.hueSpeed * dt) % 360;
+
+      if (analyser && freqData) analyser.getByteFrequencyData(freqData);
+      updateBandLevels(dt);
+
+      const w = canvas.width, h = canvas.height;
+      const wy = h * settings.waterY;
+      ctx.clearRect(0, 0, w, h);
+
+      if (bgImage && hasCleanReady) {
+        ctx.filter = `brightness(${settings.bgDim})`;
+        ctx.drawImage(cleanCanvas, 0, 0, w, h);
+        ctx.filter = 'none';
+      } else {
+        drawDefaultBackground(w, h);
+      }
+
+      const colors = [];
+      for (let i = 0; i < nozzles.length; i++) {
+        const n = nozzles[i];
+        const target = bandVal[n.band] ?? 0;
+        if (target > n.level) n.level += (target - n.level) * Math.min(1, 0.58 + (1 - settings.smooth) * 0.42);
+        else n.level = n.level * settings.smooth + target * (1 - settings.smooth);
+        const rgb = getNozzleColor(n, i);
+        colors.push(rgb);
+        spawnParticles(n, rgb);
+      }
+
+      if (settings.enableReflect) {
+        ctx.save();
+        ctx.beginPath();
+        ctx.rect(0, wy, w, h - wy);
+        ctx.clip();
+        for (let i = 0; i < nozzles.length; i++) drawNozzleJet(nozzles[i], colors[i], true, timeSec);
+        ctx.restore();
+      }
+
+      const order = ['arc', 'fan', 'needle'];
+      for (const kind of order) {
+        for (let i = 0; i < nozzles.length; i++) {
+          if (nozzles[i].type === kind) drawNozzleJet(nozzles[i], colors[i], false, timeSec);
+        }
+      }
+
+      ctx.save();
+      ctx.globalCompositeOperation = 'lighter';
+      ctx.lineCap = 'round';
+      for (let i = particles.length - 1; i >= 0; i--) {
+        const p = particles[i];
+        p.age += dt;
+        if (p.age >= p.life) { particles.splice(i, 1); continue; }
+        const progress = p.age / p.life;
+
+        if (p.kind === 'arc') {
+          const drag = 1 - (p.isMist ? 0.55 : 0.22) * dt;
+          p.vx *= drag;
+          p.vy += p.g * dt;
+          p.x += p.vx * dt;
+          p.y += p.vy * dt;
+
+          const env = Math.sin(Math.min(1, progress * 1.15) * Math.PI * 0.5) * Math.pow(1 - progress, p.isMist ? 1.45 : 1.15);
+          const alpha = env * (p.isMist ? 0.16 : 0.52) * Math.min(1.5, settings.glow);
+
+          if (p.isMist) {
+            ctx.fillStyle = `rgba(${p.rgb.r}, ${p.rgb.g}, ${p.rgb.b}, ${alpha})`;
+            ctx.beginPath();
+            ctx.arc(p.x, p.y, p.r * (0.9 + progress * 2.2), 0, Math.PI * 2);
+            ctx.fill();
+          } else {
+            ctx.strokeStyle = `rgba(${Math.min(255, p.rgb.r + 75)}, ${Math.min(255, p.rgb.g + 55)}, ${Math.min(255, p.rgb.b + 85)}, ${alpha})`;
+            ctx.lineWidth = p.r;
+            ctx.beginPath();
+            ctx.moveTo(p.x - p.vx * 0.024, p.y - p.vy * 0.024);
+            ctx.lineTo(p.x, p.y);
+            ctx.stroke();
+          }
+
+          if (settings.enableReflect && p.reflect && p.y < wy) {
+            const ry = wy + (wy - p.y) * 0.72;
+            if (ry < h) {
+              ctx.fillStyle = `rgba(${p.rgb.r}, ${p.rgb.g}, ${p.rgb.b}, ${alpha * 0.24})`;
+              ctx.fillRect(p.x, ry, p.r * 1.4, p.r * 1.4);
+            }
+          }
+        } else {
+          p.vy += p.g * dt;
+          p.x += p.vx * dt;
+          p.y += p.vy * dt;
+          const alpha = (1 - progress) * 0.65 * Math.min(1.4, settings.glow);
+          ctx.fillStyle = `rgba(${Math.min(255, p.rgb.r + 80)}, ${Math.min(255, p.rgb.g + 60)}, ${Math.min(255, p.rgb.b + 80)}, ${alpha})`;
+          ctx.beginPath();
+          ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
+      ctx.restore();
+
+      applyWaterRipple(w, h, wy, timeSec);
+
+      const isRec = recorder && recorder.state === 'recording';
+      if (settings.showMarkers && !isRec) {
+        ctx.save();
+        ctx.setLineDash([8, 6]);
+        ctx.strokeStyle = 'rgba(56, 189, 248, 0.45)';
+        ctx.lineWidth = 1.5;
+        ctx.beginPath(); ctx.moveTo(0, wy); ctx.lineTo(w, wy); ctx.stroke();
+        ctx.restore();
+
+        for (let i = 0; i < nozzles.length; i++) {
+          const n = nozzles[i];
+          const nx = n.x * w, ny = n.y * h;
+          const active = i === selectedIndex;
+          ctx.save();
+          ctx.beginPath();
+          ctx.arc(nx, ny, active ? 10 : 6.5, 0, Math.PI * 2);
+          ctx.fillStyle = active ? '#38bdf8' : (n.type === 'arc' ? '#e879f9' : (n.type === 'fan' ? '#f472b6' : '#0f172a'));
+          ctx.fill();
+          ctx.lineWidth = active ? 2.5 : 1.5;
+          ctx.strokeStyle = active ? '#fff' : '#38bdf8';
+          ctx.stroke();
+          ctx.restore();
+        }
+      }
+
+      drawMiniSpectrum();
+    }
+
+    loadPresetPhoto();
+    requestAnimationFrame(animate);
+  </script>
+</body>
+</html>
